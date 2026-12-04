@@ -1,0 +1,235 @@
+total 2607 ported 1016 whole-module 1441 partial-left 150
+
+## rdkit (6)
+- VECT_WRAPS [module_attribute] :: names the Boost.Python vector classes whose slow iterators the package replaces; Rust's vectors iterate natively
+- VectIter [class] :: a fast iterator the package patches onto Boost.Python's vector classes; Rust's vectors iterate natively
+- VectIter.__init__ [method] :: a fast iterator the package patches onto Boost.Python's vector classes; Rust's vectors iterate natively
+- VectIter.__iter__ [method] :: Python's iterator protocol
+- VectIter.__next__ [method] :: Python's iterator protocol
+- log_handler [module_attribute] :: the logging.StreamHandler the package gives Python's rdkit logger; RDKit's own logs are rd_base's
+
+## rdkit.Chem.BuildFragmentCatalog (32)
+- ParseArgs [module_function] :: part of the script's command-line interface
+- RunDetails [class] :: the script's command-line options
+- RunDetails.actCol [property] :: one of the script's command-line options
+- RunDetails.biasList [property] :: one of the script's command-line options
+- RunDetails.catalogName [property] :: one of the script's command-line options
+- RunDetails.dbName [property] :: one of the script's command-line options
+- RunDetails.delim [property] :: one of the script's command-line options
+- RunDetails.detailsName [property] :: one of the script's command-line options
+- RunDetails.doBuild [property] :: one of the script's command-line options
+- RunDetails.doDetails [property] :: one of the script's command-line options
+- RunDetails.doGains [property] :: one of the script's command-line options
+- RunDetails.doScore [property] :: one of the script's command-line options
+- RunDetails.doSigs [property] :: one of the script's command-line options
+- RunDetails.fpName [property] :: one of the script's command-line options
+- RunDetails.gainsName [property] :: one of the script's command-line options
+- RunDetails.hasTitle [property] :: one of the script's command-line options
+- RunDetails.inFileName [property] :: one of the script's command-line options
+- RunDetails.maxPath [property] :: one of the script's command-line options
+- RunDetails.minPath [property] :: one of the script's command-line options
+- RunDetails.nActs [property] :: one of the script's command-line options
+- RunDetails.nBits [property] :: one of the script's command-line options
+- RunDetails.nameCol [property] :: one of the script's command-line options
+- RunDetails.numMols [property] :: one of the script's command-line options
+- RunDetails.onBitsName [property] :: one of the script's command-line options
+- RunDetails.scoresName [property] :: one of the script's command-line options
+- RunDetails.smiCol [property] :: one of the script's command-line options
+- RunDetails.tableName [property] :: one of the script's command-line options
+- RunDetails.topN [property] :: one of the script's command-line options
+- ShowDetails [module_function] :: broken in Python: it calls FragCatalog.GetFragDescription, which does not exist, so it raises AttributeError for any gains
+- SupplierFromDetails [module_function] :: part of the script's command-line interface
+- Usage [module_function] :: part of the script's command-line interface
+- message [module_function] :: writes a string to a stream (sys.stdout by default); Rust writes with write!
+
+## rdkit.Chem.ChemUtils.AlignDepict (3)
+- initParser [module_function] :: part of the script's command-line interface
+- main [module_function] :: part of the script's command-line interface
+- processArgs [module_function] :: part of the script's command-line interface
+
+## rdkit.Chem.ChemUtils.DescriptorUtilities (3)
+- VectorDescriptorNamespace [class] :: a dict subclass that holds the functions VectorDescriptorWrapper defines in a Python namespace; Rust code calls VectorDescriptorWrapper::call_desc
+- VectorDescriptorNamespace.__init__ [method] :: initializes the dict subclass VectorDescriptorNamespace, which has no Rust counterpart
+- setDescriptorVersion [module_function] :: a decorator that sets a Python function's version attribute; the ported descriptors' versions are in MolecularDescriptorCalculator::get_descriptor_versions
+
+## rdkit.Chem.ChemUtils.SDFToCSV (3)
+- existingFile [module_function] :: part of the script's command-line interface
+- initParser [module_function] :: part of the script's command-line interface
+- main [module_function] :: part of the script's command-line interface
+
+## rdkit.Chem.ChemUtils.TemplateExpand (2)
+- Usage [module_function] :: part of the script's command-line interface
+- nDumped [module_attribute] :: the module's count of the molecules Explode has written, reset by each call; Rust counts within the call
+
+## rdkit.Chem.Crippen (1)
+- defaultPatternFileName [module_attribute] :: the path of Crippen.txt in RDKit's Python data directory, which only Python's private reference implementation, written in Python, reads; the C++ code Rust calls has the parameters built in
+
+## rdkit.Chem.Descriptors (3)
+- PropertyFunctor [class] :: a Python base class for property functions, which subclasses define __call__ on; Rust makes them from closures with rd_mol_descriptors::PropertyFunctor::new, which is bound
+- PropertyFunctor.__call__ [method] :: the method PropertyFunctor's subclasses override; Rust passes the closure to rd_mol_descriptors::PropertyFunctor::new
+- PropertyFunctor.__init__ [method] :: initializes the PythonPropertyFunctor a subclass derives from; Rust makes one with rd_mol_descriptors::PropertyFunctor::new
+
+## rdkit.Chem.Draw (5)
+- FingerprintEnv.__getnewargs__ [method] :: the pickling hook of a Python named tuple; Rust's FingerprintEnv is a plain struct
+- FingerprintEnv.__repr__ [method] :: the named tuple's repr; Rust's FingerprintEnv derives Debug
+- MolsToImage [module_function] :: pastes MolToImage's PIL images side by side into a new PIL image; Rust has no PIL images, and mols_to_grid_image with every molecule in one row draws them so
+- ShowMol [module_function] :: shows MolToImage's PIL image in a Tkinter window; Rust has no GUI, and mol_to_image returns the PNG
+- calcAtomGaussians [module_function] :: reads the atom positions the legacy MolDrawing code kept on molecules (mol._atomPs), which nothing in RDKit sets any longer
+
+## rdkit.Chem.Draw.SimilarityMaps (2)
+- apDict [module_attribute] :: a dict of lambdas through which GetAPFingerprint picks rdMolDescriptors' function for its fpType; the Rust functions for each fpType replace it
+- ttDict [module_attribute] :: a dict of lambdas through which GetTTFingerprint picks rdMolDescriptors' function for its fpType; the Rust functions for each fpType replace it
+
+## rdkit.Chem.EnumerateHeterocycles (1)
+- REACTION_CACHE [module_attribute] :: the module's cache of GetHeterocycleReactions' reactions; Rust parses new ones for each call, since a ChemicalReaction cannot be shared between threads
+
+## rdkit.Chem.FastSDMolSupplier (1)
+- FastSDMolSupplier [class] :: deprecated (importing the module warns): a subclass of SDMolSupplier that adds nothing; use rdmolfiles::SDMolSupplier, which is bound
+
+## rdkit.Chem.FeatFinderCLI (5)
+- existingFile [module_function] :: an argparse type for the command line, which checks that a file exists
+- initParser [module_function] :: builds the command line's argparse parser
+- main [module_function] :: the command-line entry point
+- processArgs [module_function] :: runs the command line, printing each molecule's features
+- splitExpr [module_attribute] :: the regular expression that splits the command line's SMILES file lines
+
+## rdkit.Chem.FeatMaps.FeatMapParser (1)
+- FeatMapParseError [class] :: an exception class; parse errors are Error::Parse
+
+## rdkit.Chem.FeatMaps.FeatMapUtils (3)
+- DirMergeMode.valid [static_method] :: checks that a value is one of the class's constants; every value of the Rust enum is one
+- MergeMethod.valid [static_method] :: checks that a value is one of the class's constants; every value of the Rust enum is one
+- MergeMetric.valid [static_method] :: checks that a value is one of the class's constants; every value of the Rust enum is one
+
+## rdkit.Chem.Fraggle.FraggleSim (1)
+- modified_query_fps [module_attribute] :: the module's cache of modified queries' fingerprints, keyed without the Tversky threshold; Rust computes them for each call
+
+## rdkit.Chem.FragmentCatalog (1)
+- message [module_function] :: writes a string to a stream (sys.stdout by default); Rust writes with write!
+
+## rdkit.Chem.FragmentMatcher (2)
+- FragmentMatcher.GetExclusionSMARTS [method] :: a stub: Python's method has no body and returns None
+- FragmentMatcher.GetSMARTS [method] :: a stub: Python's method has no body and returns None
+
+## rdkit.Chem.Fragments (2)
+- defaultPatternFileName [module_attribute] :: the path of FragmentDescriptors.csv in RDKit's Python data directory, which Python reads on import; the crate embeds the file (src/chem/data)
+- fn [module_attribute] :: the loop variable left over from defining the fragment functions, set to None
+
+## rdkit.Chem.FunctionalGroups (4)
+- groupDefns [module_attribute] :: part of the module's cache of the last hierarchy BuildFuncGroupHierarchy built, which Python returns again unless forced; Rust builds a new hierarchy on each call
+- hierarchy [module_attribute] :: part of the module's cache of the last hierarchy BuildFuncGroupHierarchy built, which Python returns again unless forced; Rust builds a new hierarchy on each call
+- lastData [module_attribute] :: part of the module's cache of the last hierarchy BuildFuncGroupHierarchy built, which Python returns again unless forced; Rust builds a new hierarchy on each call
+- lastFilename [module_attribute] :: part of the module's cache of the last hierarchy BuildFuncGroupHierarchy built, which Python returns again unless forced; Rust builds a new hierarchy on each call
+
+## rdkit.Chem.GraphDescriptors (1)
+- ptable [module_attribute] :: an alias of Chem.GetPeriodicTable(), which is bound as rdkit_cxx::chem::get_periodic_table
+
+## rdkit.Chem.MolKey.InchiInfo (1)
+- console [module_attribute] :: a logging.StreamHandler the module creates for Python's logging and never uses
+
+## rdkit.Chem.MolKey.MolKey (8)
+- CheckCTAB [module_function] :: not ported: it runs the Avalon structure checker (pyAvalonTools.InitializeCheckMol and CheckMoleculeString), which is not bound because its parsers and configuration readers trust their input (U1)
+- GetInchiForCTAB [module_function] :: not ported: it runs the Avalon structure checker (pyAvalonTools.InitializeCheckMol and CheckMoleculeString), which is not bound because its parsers and configuration readers trust their input (U1)
+- GetKeyForCTAB [module_function] :: not ported: it runs the Avalon structure checker (pyAvalonTools.InitializeCheckMol and CheckMoleculeString), which is not bound because its parsers and configuration readers trust their input (U1)
+- InchiResult.__getnewargs__ [method] :: a named tuple's pickling hook
+- InchiResult.__repr__ [method] :: a named tuple's repr; the struct derives Debug
+- MolKeyResult.__getnewargs__ [method] :: a named tuple's pickling hook
+- MolKeyResult.__repr__ [method] :: a named tuple's repr; the struct derives Debug
+- initStruchk [module_function] :: not ported: it runs the Avalon structure checker (pyAvalonTools.InitializeCheckMol and CheckMoleculeString), which is not bound because its parsers and configuration readers trust their input (U1)
+
+## rdkit.Chem.MolSurf (1)
+- ptable [module_attribute] :: an alias of Chem.GetPeriodicTable(), which is bound as rdkit_cxx::chem::get_periodic_table
+
+## rdkit.Chem.Pharm2D.Matcher (1)
+- MatchError [class] :: an exception class that nothing raises
+
+## rdkit.Chem.Pharm2D.SigFactory (1)
+- SigFactory.GetBitDescriptionAsText [method] :: unimplemented in Python, where it raises NotImplementedError
+
+## rdkit.Chem.QED (4)
+- ADSparameter.__getnewargs__ [method] :: namedtuple's pickling hook; the struct is Copy
+- ADSparameter.__repr__ [method] :: namedtuple's repr; the struct derives Debug
+- QEDproperties.__getnewargs__ [method] :: namedtuple's pickling hook; the struct is Copy
+- QEDproperties.__repr__ [method] :: namedtuple's repr; the struct derives Debug
+
+## rdkit.Chem.Recap (21)
+- RecapHierarchyNode.__del__ [method] :: a Python finalizer that clears the node's references; a RecapHierarchy owns its nodes
+- RecapHierarchyNode.__init__ [method] :: nodes belong to the RecapHierarchy that recap_decompose builds; Python makes them only there
+- TestCase [class] :: the module's unittest.TestCase; its tests are ported to tests/recap.rs
+- TestCase.test1 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.test2 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.test3 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testAmideRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testAmineRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testAromCAromCRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testAromNAliphCRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testAromNAromCRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testEsterRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testEtherRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testLactamNAliphCRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testMinFragmentSize [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testOlefinRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testSFNetIssue1801871 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testSFNetIssue1804418 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testSFNetIssue1881803 [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testSulfonamideRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+- TestCase.testUreaRxn [method] :: a test of the module's unittest.TestCase; the tests are ported to tests/recap.rs
+
+## rdkit.Chem.Subshape.SubshapeObjects (2)
+- DisplaySubshape [module_function] :: draws a shape and its skeleton in PyMOL, over its XML-RPC server
+- DisplaySubshapeSkeleton [module_function] :: draws a shape's skeleton in PyMOL, over its XML-RPC server
+
+## rdkit.Chem.Suppliers.MolSupplier (7)
+- MolSupplier [class] :: an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.NextMol [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.Reset [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.__init__ [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.__iter__ [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.__next__ [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+- MolSupplier.next [method] :: part of an abstract base class that gives Python's suppliers the iterator protocol over a NextMol method; Rust's suppliers are iterators
+
+## rdkit.Chem.inchi (3)
+- MolBlockToInchi [module_function] :: not ported: it calls rdinchi.MolBlockToInchi, which is not bound because the InChI library's own mol-file reader it uses trusts its input; parse the block with mol_from_mol_block and call mol_to_inchi instead
+- MolBlockToInchiAndAuxInfo [module_function] :: not ported: it calls rdinchi.MolBlockToInchi, which is not bound because the InChI library's own mol-file reader it uses trusts its input; parse the block with mol_from_mol_block and call mol_to_inchi_and_aux_info instead
+- logLevelToLogFunctionLookup [module_attribute] :: maps Python's logging levels to RDLogger's functions; Rust takes an InchiLogLevel, which logs as those functions do
+
+## rdkit.DataStructs.VectCollection (2)
+- VectCollection.__getstate__ [method] :: a pickling hook; Clone copies a collection
+- VectCollection.__setstate__ [method] :: a pickling hook; Clone copies a collection
+
+## rdkit.ML.Cluster.Clusters (1)
+- Cluster.__cmp__ [method] :: a Python 2 comparison hook, which Python 3 never calls; Cluster::compare compares trees
+
+## rdkit.ML.Data.DataUtils (2)
+- DBToData [module_function] :: reads a data set from a database through rdkit.Dbase, which has no Rust counterpart
+- WritePickledData [module_function] :: writes a data set as Python pickles, which only Python reads
+
+## rdkit.ML.Data.MLData (1)
+- numericTypes [module_attribute] :: the tuple of Python types the data sets count as numbers; Rust's Value enum names its kinds
+
+## rdkit.ML.Data.SplitData (2)
+- SeqTypes [module_attribute] :: the tuple of Python sequence types SplitDbData accepts as fractions
+- SplitDbData [module_function] :: splits a table held in a database through rdkit.Dbase, which has no Rust counterpart
+
+## rdkit.ML.Descriptors.Descriptors (5)
+- DescriptorCalculator [class] :: an abstract base class; MolecularDescriptorCalculator has its methods itself
+- DescriptorCalculator.CalcDescriptors [method] :: abstract: raises NotImplementedError; MolecularDescriptorCalculator::calc_descriptors implements it
+- DescriptorCalculator.GetDescriptorNames [method] :: abstract: raises NotImplementedError; MolecularDescriptorCalculator::get_descriptor_names implements it
+- DescriptorCalculator.SaveState [method] :: pickles the calculator to a file; a Rust calculator is its list of names
+- DescriptorCalculator.__init__ [method] :: initializes the abstract base class's attributes
+
+## rdkit.ML.Descriptors.MoleculeDescriptors (1)
+- MolecularDescriptorCalculator.SaveState [method] :: pickles the calculator to a file; a Rust calculator is its list of names, which new takes
+
+## rdkit.RDPaths (1)
+- RDCodeDir [module_attribute] :: the directory of RDKit's Python package, which Rust programs do not use
+
+## rdkit.SimDivFilters.SimilarityPickers (2)
+- GenericPicker [class] :: an abstract base class whose MakePicks only raises; each picker has its own methods
+- GenericPicker.MakePicks [method] :: the abstract base class's MakePicks, which only raises NotImplementedError
+
+## rdkit.utils.chemutils (1)
+- GetAtomicData [module_function] :: reads atomic data from RDKit's atomdb database through rdkit.Dbase, which has no Rust counterpart
+
+## rdkit.utils.fileutils (1)
+- NoMatchFoundError [class] :: an exception class; move_to_matching_line returns Error::Runtime instead
