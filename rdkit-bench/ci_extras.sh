@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 bench=$PWD
 export MAMBA_ROOT_PREFIX=$(realpath mmroot) PATH=$HOME/.cargo/bin:$PATH
-conda() { "$bench/mm/bin/micromamba" run -n bench "$@"; }
+conda() { "$bench/mm/bin/micromamba" run -n "${BENCH_ENV:-bench}" "$@"; }
 cd ..
 for e in examples/*.rs; do
   conda cargo run -q --example "$(basename "$e" .rs)" > /dev/null || echo "FAIL $e"
