@@ -6,5 +6,5 @@ name=$1 root=/mnt/storage/rdkit-cxx
 cd "$(dirname "$0")/.."
 ssh gpu-server "mkdir -p $root/shared/{mm,mmroot,data} $root/$name/rdkit-bench && ln -sfn $root/shared/{mm,mmroot,data} $root/$name/rdkit-bench/"
 rsync -a --delete --exclude .git --exclude target --exclude '/rdkit-bench/out*' --exclude /rdkit-bench/crate-tests.log \
-  --exclude /rdkit-bench/profile --exclude /rdkit-bench/mm --exclude /rdkit-bench/mmroot --exclude /rdkit-bench/data \
+  --exclude /rdkit-bench/profile --exclude /rdkit-bench/venv --exclude /rdkit-bench/mm --exclude /rdkit-bench/mmroot --exclude /rdkit-bench/data \
   ./ "gpu-server:$root/$name/"
