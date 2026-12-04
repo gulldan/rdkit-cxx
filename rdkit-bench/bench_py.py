@@ -11,6 +11,7 @@ from rdkit.Chem.Scaffolds import MurckoScaffold
 from rdkit.ML.Cluster import Butina
 
 import tasks_ports
+import tasks_wide
 
 PATTERNS = [
     "[OX2H]",
@@ -207,6 +208,7 @@ def main():
             save(f"mt_t{procs}", [fmt(sums)])
 
     tasks_ports.run(wants, timed, save, smiles, mols)
+    tasks_wide.run(wants, timed, save, mols)
 
     suffix = f"_{ONLY}" if ONLY else ""
     with open(f"out/py/timings{suffix}.tsv", "w") as f:

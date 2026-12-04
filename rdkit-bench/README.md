@@ -21,3 +21,11 @@ substructure matches run in parallel, which conda-forge's build of that release 
 
 The tasks for the modules RDKit writes in Python are apart: `rust/src/ports.rs`, `tasks_ports.py`, and
 their sizes in `tasks_ports.txt`; `./run.sh ports` runs them all, and `results-ports.md` has their timings.
+
+The wide comparison runs those tasks and more areas (`rust/src/wide.rs`, `tasks_wide.py`) on a ChEMBL
+sample and on bad input, and measures memory; `results-wide.md` has its results.
+
+```sh
+mmroot/envs/bench/bin/python -I prep_chembl.py   # ChEMBL 37 sample, FMCS sets, bad input -> data/
+./run_wide.sh [task]                             # both sides -> out-chembl/tables.md
+```

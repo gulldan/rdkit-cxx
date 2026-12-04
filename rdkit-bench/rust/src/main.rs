@@ -1,6 +1,7 @@
 //! Rust side of the rdkit-cxx vs Python RDKit benchmark. Mirrors bench_py.py task for task.
 
 mod ports;
+mod wide;
 
 use std::time::Instant;
 
@@ -103,6 +104,18 @@ fn parallel(smiles: &[String], threads: usize, work: impl Fn(&[String]) -> u64 +
 }
 
 fn main() {
+    // RSS after each of BENCH_LOOPS rounds of the same work: growth from round to round is a leak.
+    let loops = std::env::var("BENCH_LOOPS").map_or(1, |v| v.parse().unwrap());
+    for _ in 0..loops {
+        run();
+        if loops > 1 {
+            eprintln!("rss_kb {}", wide::rss_kb());
+        }
+    }
+}
+
+fn run() {
+    rdkit_cxx::rd_base::disable_log("rdApp.*");
     let mut bench = Bench { only: std::env::args().nth(1), times: Vec::new() };
     std::fs::create_dir_all("out/rust").unwrap();
     let smiles: Vec<String> =
@@ -306,6 +319,7 @@ fn main() {
     }
 
     ports::run(&mut bench, &smiles, &mols);
+    wide::run(&mut bench, &mols);
 
     let suffix = bench.only.as_deref().map_or(String::new(), |o| format!("_{o}"));
     std::fs::write(format!("out/rust/timings{suffix}.tsv"), bench.times.join("\n") + "\n").unwrap();
