@@ -313,9 +313,11 @@ def run(wants, timed, save, mols):
             ("fp_torsion", torsions.GetFingerprint),
             ("fp_pattern", Chem.PatternFingerprint),
         ):
-            fps = timed(name, len(subset), lambda: [fn(m) for m in subset])
+            fps = timed(name, len(subset), lambda ms: [fn(m) for m in ms], fresh=subset)
             save(name, [fmt(fp.GetOnBits()) for fp in fps])
-        counts = timed("fp_atompair_count", len(subset), lambda: [pairs.GetSparseCountFingerprint(m) for m in subset])
+        counts = timed(
+            "fp_atompair_count", len(subset), lambda ms: [pairs.GetSparseCountFingerprint(m) for m in ms], fresh=subset
+        )
         save(
             "fp_atompair_count", [fmt(f"{k}:{v}" for k, v in sorted(fp.GetNonzeroElements().items())) for fp in counts]
         )

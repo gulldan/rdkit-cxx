@@ -32,11 +32,14 @@ def wants(task):
     return ONLY is None or ONLY == task
 
 
-def timed(name, n, fn):
-    """Runs fn REPS times, records each wall time, returns the last result."""
+def timed(name, n, fn, fresh=None):
+    """Runs fn REPS times, records each wall time, returns the last result. With fresh, a list of molecules, fn gets
+    new copies of them in each run, made before its clock starts: RDKit reads back the distance matrix and descriptor
+    values it cached on a molecule in the last run, which the crate clears after every call (CONVENTIONS.md U6, U8)."""
     for rep in range(REPS):
+        args = () if fresh is None else ([Chem.Mol(m) for m in fresh],)
         start = time.perf_counter()
-        value = fn()
+        value = fn(*args)
         secs = time.perf_counter() - start
         print(f"{name} rep{rep} n={n} {secs:.4f}s", file=sys.stderr)
         TIMES.append(f"{name}\t{rep}\t{secs:.6f}\t{n}")
@@ -142,7 +145,9 @@ def main():
 
     if wants("descriptors"):
         subset = mols[:5_000]
-        rows = timed("descriptors", len(subset), lambda: [Descriptors.CalcMolDescriptors(m) for m in subset])
+        rows = timed(
+            "descriptors", len(subset), lambda ms: [Descriptors.CalcMolDescriptors(m) for m in ms], fresh=subset
+        )
         out = ["\t".join(rows[0])]
         out += ["\t".join("None" if v is None else repr(float(v)) for v in row.values()) for row in rows]
         save("descriptors", out)

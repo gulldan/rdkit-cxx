@@ -46,10 +46,23 @@ impl Bench {
 
     /// Runs `f` REPS times, records each wall time, returns the last result.
     fn timed<T>(&mut self, name: &str, n: usize, mut f: impl FnMut() -> T) -> T {
+        self.timed_on(name, n, || (), |()| f())
+    }
+
+    /// As `timed`, each run on new copies of `mols`, made before its clock starts, as `timed(..., fresh=...)` in
+    /// bench_py.py: Python's RDKit reads back the distance matrix and descriptor values it cached on a molecule in
+    /// the last run, which the crate clears after every call (CONVENTIONS.md U6, U8).
+    fn timed_fresh<T>(&mut self, name: &str, mols: &[Mol], mut f: impl FnMut(&[Mol]) -> T) -> T {
+        self.timed_on(name, mols.len(), || mols.to_vec(), |copies| f(&copies))
+    }
+
+    /// Runs `f` on what `setup` makes, REPS times, timing `f` alone.
+    fn timed_on<S, T>(&mut self, name: &str, n: usize, mut setup: impl FnMut() -> S, mut f: impl FnMut(S) -> T) -> T {
         let mut last = None;
         for rep in 0..REPS {
+            let input = setup();
             let start = Instant::now();
-            let value = f();
+            let value = f(input);
             let secs = start.elapsed().as_secs_f64();
             eprintln!("{name} rep{rep} n={n} {secs:.4}s");
             self.times.push(format!("{name}\t{rep}\t{secs:.6}\t{n}"));
@@ -167,8 +180,8 @@ fn run() {
 
     if bench.wants("descriptors") {
         let subset = &mols[..5_000];
-        let rows = bench.timed("descriptors", subset.len(), || {
-            subset.iter().map(calc_mol_descriptors).collect::<Vec<_>>()
+        let rows = bench.timed_fresh("descriptors", subset, |mols| {
+            mols.iter().map(calc_mol_descriptors).collect::<Vec<_>>()
         });
         let mut out = vec![rows[0].iter().map(|(name, _)| *name).collect::<Vec<_>>().join("\t")];
         out.extend(rows.iter().map(|row| {

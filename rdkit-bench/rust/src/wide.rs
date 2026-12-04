@@ -424,16 +424,13 @@ pub fn run(bench: &mut Bench, mols: &[Mol]) {
             ("fp_pattern", &|m| pattern_fingerprint(m)),
         ];
         for (name, fingerprint) in kinds {
-            let fps = bench.timed(name, subset.len(), || {
-                subset.iter().map(|m| fingerprint(m).unwrap()).collect::<Vec<_>>()
+            let fps = bench.timed_fresh(name, subset, |mols| {
+                mols.iter().map(|m| fingerprint(m).unwrap()).collect::<Vec<_>>()
             });
             save(name, &fps.iter().map(|fp| fmt(fp.get_on_bits())).collect::<Vec<_>>());
         }
-        let counts = bench.timed("fp_atompair_count", subset.len(), || {
-            subset
-                .iter()
-                .map(|m| pairs.get_sparse_count_fingerprint(m).unwrap())
-                .collect::<Vec<_>>()
+        let counts = bench.timed_fresh("fp_atompair_count", subset, |mols| {
+            mols.iter().map(|m| pairs.get_sparse_count_fingerprint(m).unwrap()).collect::<Vec<_>>()
         });
         let out: Vec<String> = counts
             .iter()
