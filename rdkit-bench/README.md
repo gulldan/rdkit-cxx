@@ -12,7 +12,11 @@ Runs the same tasks through this checkout of rdkit-cxx and through RDKit's Pytho
 ```
 
 `BENCH_ENV` names the conda env the scripts make and use (default `bench`), for a run against another
-RDKit release. `sync.sh NAME` copies the checkout to the build server. Each task has the same name in
+RDKit release. `build_rdkit.sh` builds RDKit 2026.09.1 from source with the fixes that let
+substructure matches run in parallel, which conda-forge's build of that release lacks;
+`RDKIT_PREFIX=<its prefix> ./build.sh` measures the crate against it.
+
+`sync.sh NAME` copies the checkout to the build server. Each task has the same name in
 `rust/src/main.rs` and `bench_py.py`; `compare.py` lists them.
 
 The tasks for the modules RDKit writes in Python are apart: `rust/src/ports.rs`, `tasks_ports.py`, and
