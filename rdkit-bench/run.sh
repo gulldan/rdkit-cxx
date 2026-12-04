@@ -10,10 +10,10 @@ mkdir -p out
   lscpu | grep -E "Model name|^CPU\(s\)"
   uptime
   rustc --version 2>/dev/null || ~/.cargo/bin/rustc --version
-  mm/bin/micromamba run -n bench python -c "import sys, rdkit, numpy; print('python', sys.version.split()[0], 'rdkit', rdkit.__version__, 'numpy', numpy.__version__)"
-  mm/bin/micromamba list -n bench | grep -E "^ *(librdkit|rdkit|libboost) "
+  mm/bin/micromamba run -n "${BENCH_ENV:-bench}" python -c "import sys, rdkit, numpy; print('python', sys.version.split()[0], 'rdkit', rdkit.__version__, 'numpy', numpy.__version__)"
+  mm/bin/micromamba list -n "${BENCH_ENV:-bench}" | grep -E "^ *(librdkit|rdkit|libboost) "
 } > out/machine.txt
 # One process per task: in a shared process the Rust QED ran twice slower after the earlier tasks.
 for task in "${tasks[@]}"; do rust/target/release/rdkit-bench "$task"; done
-for task in "${tasks[@]}"; do mm/bin/micromamba run -n bench python bench_py.py "$task"; done
-mm/bin/micromamba run -n bench python compare.py
+for task in "${tasks[@]}"; do mm/bin/micromamba run -n "${BENCH_ENV:-bench}" python bench_py.py "$task"; done
+mm/bin/micromamba run -n "${BENCH_ENV:-bench}" python compare.py

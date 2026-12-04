@@ -4,6 +4,8 @@ import glob
 import math
 import os
 
+import rdkit
+
 TEXT_TASKS = ["parse", "morgan", "substruct", "murcko", "brics", "butina", "confs_t1", "confs_t8"] + [
     f"mt_t{t}" for t in (1, 4, 8, 16)
 ]
@@ -112,7 +114,7 @@ for name, (py_secs, n) in py.items():
 if os.path.exists("out/machine.txt"):
     with open("out/machine.txt") as f:
         report = ["## Machine", "", "```", f.read().strip(), "```", ""] + report
-text = "# rdkit-cxx 2026.9.2 (Rust) vs RDKit 2026.09.1 (Python)\n\n" + "\n".join(report) + "\n"
+text = f"# rdkit-cxx 2026.9.2 (Rust) vs RDKit {rdkit.__version__} (Python)\n\n" + "\n".join(report) + "\n"
 with open("results.md", "w") as f:
     f.write(text)
 print(text)

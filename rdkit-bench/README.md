@@ -11,5 +11,6 @@ Runs the same tasks through this checkout of rdkit-cxx and through RDKit's Pytho
 ./profile.sh task  # perf profile of the Rust side
 ```
 
-`sync.sh NAME` copies the checkout to the build server. Each task has the same name in
+`BENCH_ENV` names the conda env the scripts make and use (default `bench`), for a run against another
+RDKit release. `sync.sh NAME` copies the checkout to the build server. Each task has the same name in
 `rust/src/main.rs` and `bench_py.py`; `compare.py` lists them.

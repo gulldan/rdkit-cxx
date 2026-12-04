@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 bench=$PWD
 export MAMBA_ROOT_PREFIX=$(realpath mmroot) PATH=$HOME/.cargo/bin:$PATH
-conda() { "$bench/mm/bin/micromamba" run -n bench "$@"; }
+conda() { "$bench/mm/bin/micromamba" run -n "${BENCH_ENV:-bench}" "$@"; }
 (
   cd ..
   cargo fmt --check
