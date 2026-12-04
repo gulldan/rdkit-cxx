@@ -19,7 +19,11 @@ from rdkit.Chem import (
     RegistrationHash,
     SaltRemover,
     TorsionFingerprints,
+    rdDeprotect,
     rdDistGeom,
+    rdMMPA,
+    rdMolInterchange,
+    rdReducedGraphs,
 )
 from rdkit.Chem.AtomPairs import Sheridan
 from rdkit.Chem.Draw import SimilarityMaps
@@ -27,6 +31,7 @@ from rdkit.Chem.EnumerateHeterocycles import EnumerateHeterocycles
 from rdkit.Chem.EnumerateStereoisomers import EnumerateStereoisomers, GetStereoisomerCount
 from rdkit.Chem.EState import AtomTypes, Fingerprinter
 from rdkit.Chem.Fraggle import FraggleSim
+from rdkit.Chem.MolStandardize import rdMolStandardize
 from rdkit.Chem.Pharm2D import Generate, Gobbi_Pharm2D
 from rdkit.Chem.Scaffolds import MurckoScaffold
 from rdkit.ML.Descriptors import MoleculeDescriptors
@@ -96,6 +101,43 @@ def scores(n):
         rows.append([score, int(draw() < score * score * 0.2)])
     rows.sort(key=lambda row: -row[0])
     return rows
+
+
+def salted(smiles):
+    """Every molecule with one of SALTS added: the same molecules as ports.rs makes."""
+    return [
+        Chem.MolFromSmiles(f"{s}.{SALTS[i % len(SALTS)]}" if SALTS[i % len(SALTS)] else s) for i, s in enumerate(smiles)
+    ]
+
+
+def peptides(n):
+    """Peptides of 40 residues: the same sequences as ports.rs makes."""
+    state = 42
+    out = []
+    for _ in range(n):
+        sequence = ""
+        for _ in range(40):
+            state = (state * 6364136223846793005 + 1442695040888963407) & (2**64 - 1)
+            sequence += "ACDEFGHIKLMNPQRSTVWY"[(state >> 33) % 20]
+        out.append(Chem.MolFromSequence(sequence))
+    return out
+
+
+def chain_bonds(mols, n):
+    """The first five single bonds outside rings, for the molecules that have at least two."""
+    out = []
+    for m in mols:
+        bonds = [b.GetIdx() for b in m.GetBonds() if b.GetBondType() == Chem.BondType.SINGLE and not b.IsInRing()][:5]
+        if len(bonds) >= 2:
+            out.append((m, bonds))
+            if len(out) == n:
+                break
+    return out
+
+
+def count_and_first(mols):
+    """How many molecules, and the first one's SMILES."""
+    return f"{len(mols)} {Chem.MolToSmiles(mols[0])}" if mols else "0"
 
 
 def fraggle(query, ref):
@@ -170,12 +212,9 @@ def run(wants, timed, save, smiles, mols):
         task("conf_rms", lambda n: lines(embedded[:n], lambda m: floats(AllChem.GetConformerRMSMatrix(Chem.Mol(m)))))
 
     if wants("salts"):
-        salted = [
-            Chem.MolFromSmiles(f"{s}.{SALTS[i % len(SALTS)]}" if SALTS[i % len(SALTS)] else s)
-            for i, s in enumerate(smiles[: SIZES["salts"]])
-        ]
+        salts = salted(smiles[: SIZES["salts"]])
         remover = SaltRemover.SaltRemover()
-        task("salts", lambda n: lines(salted[:n], lambda m: Chem.MolToSmiles(remover.StripMol(m))))
+        task("salts", lambda n: lines(salts[:n], lambda m: Chem.MolToSmiles(remover.StripMol(m))))
 
     task("maccs", lambda n: lines(mols[:n], lambda m: fmt(MACCSkeys.GenMACCSKeys(m).GetOnBits())))
 
@@ -291,3 +330,92 @@ def run(wants, timed, save, smiles, mols):
             "enum_library",
             lambda _: [Chem.MolToSmiles(p[0]) for p in AllChem.EnumerateLibraryFromReaction(reaction, sets)],
         )
+
+    # The wrappers below return molecules RDKit has just made.
+    if wants("frags_mols") or wants("frags_mols_raw"):
+        mixtures = salted(smiles[: max(SIZES["frags_mols"], SIZES["frags_mols_raw"])])
+        task("frags_mols", lambda n: lines(mixtures[:n], lambda m: smiles_of(Chem.GetMolFrags(m, asMols=True))))
+        task(
+            "frags_mols_raw",
+            lambda n: lines(
+                mixtures[:n],
+                lambda m: fmt(f.GetNumAtoms() for f in Chem.GetMolFrags(m, asMols=True, sanitizeFrags=False)),
+            ),
+        )
+
+    task(
+        "renumber",
+        lambda n: lines(
+            mols[:n],
+            lambda m: Chem.MolToSmiles(
+                Chem.RenumberAtoms(m, list(range(m.GetNumAtoms() - 1, -1, -1))), canonical=False
+            ),
+        ),
+    )
+
+    def submol(m):
+        sizes = []
+        first = ""
+        for atom in range(m.GetNumAtoms()):
+            sub = Chem.PathToSubmol(m, Chem.FindAtomEnvironmentOfRadiusN(m, 2, atom))
+            if atom == 0:
+                first = Chem.MolToSmiles(sub)
+            sizes.append(sub.GetNumAtoms())
+        return f"{first} {fmt(sizes)}"
+
+    task("submol", lambda n: lines(mols[:n], submol))
+
+    if wants("split_residues"):
+        chains = peptides(SIZES["split_residues"])
+        task(
+            "split_residues",
+            lambda n: lines(
+                chains[:n],
+                lambda m: fmt(f"{name}:{r.GetNumAtoms()}" for name, r in sorted(Chem.SplitMolByPDBResidues(m).items())),
+            ),
+        )
+
+    if wants("std_normalize"):
+        normalizer = rdMolStandardize.Normalizer()
+        task("std_normalize", lambda n: lines(mols[:n], lambda m: Chem.MolToSmiles(normalizer.normalize(m))))
+
+    if wants("replace_substructs"):
+        query = Chem.MolFromSmarts("[CH3]")
+        replacement = Chem.MolFromSmiles("N")
+        task(
+            "replace_substructs",
+            lambda n: lines(mols[:n], lambda m: count_and_first(Chem.ReplaceSubstructs(m, query, replacement))),
+        )
+
+    if wants("frag_some_bonds"):
+        cut = chain_bonds(mols, SIZES["frag_some_bonds"])
+        task(
+            "frag_some_bonds",
+            lambda n: lines(cut[:n], lambda c: count_and_first(Chem.FragmentOnSomeBonds(c[0], c[1], 2))),
+        )
+
+    def mmpa(m):
+        pairs = rdMMPA.FragmentMol(m)
+        if not pairs:
+            return "0"
+        core, side_chains = pairs[0]
+        return f"{len(pairs)} {Chem.MolToSmiles(core) if core else '-'} {Chem.MolToSmiles(side_chains)}"
+
+    task("mmpa", lambda n: lines(mols[:n], mmpa))
+
+    if wants("json_mols"):
+        json = [rdMolInterchange.MolToJSON(m) for m in mols[: SIZES["json_mols"]]]
+        task(
+            "json_mols",
+            lambda n: lines(json[:n], lambda j: fmt(m.GetNumAtoms() for m in rdMolInterchange.JSONToMols(j))),
+        )
+
+    task("resonance", lambda n: lines(mols[:n], lambda m: count_and_first(list(Chem.ResonanceMolSupplier(m)))))
+
+    def erg(m):
+        graph = rdReducedGraphs.GenerateMolExtendedReducedGraph(m)
+        return f"{graph.GetNumAtoms()} {graph.GetNumBonds()}"
+
+    task("erg", lambda n: lines(mols[:n], erg))
+
+    task("deprotect", lambda n: lines(mols[:n], lambda m: Chem.MolToSmiles(rdDeprotect.Deprotect(m))))

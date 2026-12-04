@@ -24,3 +24,16 @@ simmap 2000
 desc_calc 2000
 scoring 1500000
 enum_library 120
+frags_mols 20000
+frags_mols_raw 50000
+renumber 20000
+submol 10000
+split_residues 3000
+std_normalize 20000
+replace_substructs 20000
+frag_some_bonds 10000
+mmpa 500
+json_mols 50000
+resonance 2000
+erg 20000
+deprotect 10000

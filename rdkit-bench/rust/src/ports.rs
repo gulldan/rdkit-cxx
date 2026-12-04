@@ -23,15 +23,28 @@ use rdkit_cxx::chem::fraggle::fraggle_sim::{
 };
 use rdkit_cxx::chem::fragment_matcher::FragmentMatcher;
 use rdkit_cxx::chem::functional_groups::{build_func_group_hierarchy, create_mol_fingerprint};
+use rdkit_cxx::chem::mol_standardize::rd_mol_standardize::Normalizer;
 use rdkit_cxx::chem::pharm_2d::generate::gen_2d_fingerprint;
 use rdkit_cxx::chem::pharm_2d::gobbi_pharm_2d;
 use rdkit_cxx::chem::pharm_2d::sig_factory::Signature;
 use rdkit_cxx::chem::rd_chem_reactions::reaction_from_smarts;
+use rdkit_cxx::chem::rd_deprotect::deprotect;
 use rdkit_cxx::chem::rd_dist_geom::{embed_multiple_confs_with_params, etkdg_v3};
+use rdkit_cxx::chem::rd_mmpa::fragment_mol;
 use rdkit_cxx::chem::rd_mol_descriptors::get_maccs_keys_fingerprint;
-use rdkit_cxx::chem::rdchem::Mol;
-use rdkit_cxx::chem::rdmolfiles::{mol_from_smarts, mol_from_smiles, mol_to_smiles};
-use rdkit_cxx::chem::rdmolops::{add_hs, remove_stereochemistry};
+use rdkit_cxx::chem::rd_mol_interchange::{json_to_mols, mol_to_json};
+use rdkit_cxx::chem::rd_reduced_graphs::generate_mol_extended_reduced_graph;
+use rdkit_cxx::chem::rdchem::{BondType, Mol, ResonanceMolSupplier};
+use rdkit_cxx::chem::rdmolfiles::{
+    SmilesWriteParams, mol_from_sequence, mol_from_smarts, mol_from_smiles, mol_to_smiles,
+    mol_to_smiles_with_params,
+};
+use rdkit_cxx::chem::rdmolops::{
+    FragmentOnSomeBondsParams, add_hs, find_atom_environment_of_radius_n,
+    fragment_on_some_bonds_with_params, get_mol_frags_as_mols,
+    get_mol_frags_as_mols_with_sanitize_frags, path_to_submol, remove_stereochemistry,
+    renumber_atoms, replace_substructs, split_mol_by_pdb_residues,
+};
 use rdkit_cxx::chem::recap::{RecapNodes, recap_decompose};
 use rdkit_cxx::chem::registration_hash::{get_mol_hash, get_mol_layers};
 use rdkit_cxx::chem::salt_remover::SaltRemover;
@@ -118,6 +131,60 @@ fn scores(n: usize) -> Vec<[f64; 2]> {
     rows
 }
 
+/// Every molecule with one of SALTS added: the same molecules as tasks_ports.py makes.
+fn salted(smiles: &[String]) -> Vec<Mol> {
+    smiles
+        .iter()
+        .enumerate()
+        .map(|(i, s)| match SALTS[i % SALTS.len()] {
+            "" => mol_from_smiles(s).unwrap(),
+            salt => mol_from_smiles(&format!("{s}.{salt}")).unwrap(),
+        })
+        .collect()
+}
+
+/// Peptides of 40 residues: the same sequences as tasks_ports.py makes.
+fn peptides(n: usize) -> Vec<Mol> {
+    let mut state: u64 = 42;
+    (0..n)
+        .map(|_| {
+            let sequence: String = (0..40)
+                .map(|_| {
+                    state =
+                        state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    char::from(b"ACDEFGHIKLMNPQRSTVWY"[(state >> 33) as usize % 20])
+                })
+                .collect();
+            mol_from_sequence(&sequence).unwrap()
+        })
+        .collect()
+}
+
+/// The first five single bonds outside rings, for the molecules that have at least two.
+fn chain_bonds(mols: &[Mol], n: usize) -> Vec<(&Mol, Vec<u32>)> {
+    mols.iter()
+        .map(|m| {
+            let bonds: Vec<u32> = m
+                .get_bonds()
+                .filter(|b| b.get_bond_type() == BondType::Single && !b.is_in_ring())
+                .map(|b| b.get_idx())
+                .take(5)
+                .collect();
+            (m, bonds)
+        })
+        .filter(|(_, bonds)| bonds.len() >= 2)
+        .take(n)
+        .collect()
+}
+
+/// How many molecules, and the first one's SMILES.
+fn count_and_first(mols: &[Mol]) -> Result<String> {
+    Ok(match mols.first() {
+        Some(first) => format!("{} {}", mols.len(), mol_to_smiles(first)?),
+        None => "0".to_string(),
+    })
+}
+
 /// Times `f`, given the task's size, and saves the lines it returns.
 fn task(bench: &mut Bench, name: &str, mut f: impl FnMut(usize) -> Vec<String>) {
     if bench.wants(name) {
@@ -199,14 +266,7 @@ pub fn run(bench: &mut Bench, smiles: &[String], mols: &[Mol]) {
     }
 
     if bench.wants("salts") {
-        let salted: Vec<Mol> = smiles[..size("salts")]
-            .iter()
-            .enumerate()
-            .map(|(i, s)| match SALTS[i % SALTS.len()] {
-                "" => mol_from_smiles(s).unwrap(),
-                salt => mol_from_smiles(&format!("{s}.{salt}")).unwrap(),
-            })
-            .collect();
+        let salted = salted(&smiles[..size("salts")]);
         let remover = SaltRemover::new();
         task(bench, "salts", |n| {
             lines(&salted[..n], |m| mol_to_smiles(&remover.strip_mol(m)?))
@@ -357,4 +417,117 @@ pub fn run(bench: &mut Bench, smiles: &[String], mols: &[Mol]) {
                 .collect()
         });
     }
+
+    // The wrappers below return molecules RDKit has just made.
+    if bench.wants("frags_mols") || bench.wants("frags_mols_raw") {
+        let salted = salted(&smiles[..size("frags_mols").max(size("frags_mols_raw"))]);
+        task(bench, "frags_mols", |n| {
+            lines(&salted[..n], |m| smiles_of(get_mol_frags_as_mols(m)?.into_iter().map(Ok)))
+        });
+        task(bench, "frags_mols_raw", |n| {
+            lines(&salted[..n], |m| {
+                let frags = get_mol_frags_as_mols_with_sanitize_frags(m, false)?;
+                Ok(fmt(frags.iter().map(Mol::get_num_atoms)))
+            })
+        });
+    }
+
+    task(bench, "renumber", |n| {
+        let params = SmilesWriteParams { canonical: false, ..Default::default() };
+        lines(&mols[..n], |m| {
+            let order: Vec<u32> = (0..m.get_num_atoms()).rev().collect();
+            mol_to_smiles_with_params(&renumber_atoms(m, &order)?, &params)
+        })
+    });
+
+    task(bench, "submol", |n| {
+        lines(&mols[..n], |m| {
+            let mut sizes = Vec::new();
+            let mut first = String::new();
+            for atom in 0..m.get_num_atoms() {
+                let environment = find_atom_environment_of_radius_n(m, 2, atom)?;
+                let submol = path_to_submol(m, &environment)?;
+                if atom == 0 {
+                    first = mol_to_smiles(&submol)?;
+                }
+                sizes.push(submol.get_num_atoms());
+            }
+            Ok(format!("{first} {}", fmt(sizes)))
+        })
+    });
+
+    if bench.wants("split_residues") {
+        let peptides = peptides(size("split_residues"));
+        task(bench, "split_residues", |n| {
+            lines(&peptides[..n], |m| {
+                let residues = split_mol_by_pdb_residues(m)?;
+                Ok(fmt(residues.iter().map(|(name, r)| format!("{name}:{}", r.get_num_atoms()))))
+            })
+        });
+    }
+
+    if bench.wants("std_normalize") {
+        let normalizer = Normalizer::default();
+        task(bench, "std_normalize", |n| {
+            lines(&mols[..n], |m| mol_to_smiles(&normalizer.normalize(m)?))
+        });
+    }
+
+    if bench.wants("replace_substructs") {
+        let query = mol_from_smarts("[CH3]").unwrap();
+        let replacement = mol_from_smiles("N").unwrap();
+        task(bench, "replace_substructs", |n| {
+            lines(&mols[..n], |m| count_and_first(&replace_substructs(m, &query, &replacement)?))
+        });
+    }
+
+    if bench.wants("frag_some_bonds") {
+        let cut = chain_bonds(mols, size("frag_some_bonds"));
+        let params = FragmentOnSomeBondsParams { num_to_break: 2, ..Default::default() };
+        task(bench, "frag_some_bonds", |n| {
+            lines(&cut[..n], |(m, bonds)| {
+                count_and_first(&fragment_on_some_bonds_with_params(m, bonds, &params)?)
+            })
+        });
+    }
+
+    task(bench, "mmpa", |n| {
+        lines(&mols[..n], |m| {
+            let pairs = fragment_mol(m)?;
+            Ok(match pairs.first() {
+                Some((core, chains)) => format!(
+                    "{} {} {}",
+                    pairs.len(),
+                    core.as_ref().map_or(Ok("-".to_string()), mol_to_smiles)?,
+                    mol_to_smiles(chains)?
+                ),
+                None => "0".to_string(),
+            })
+        })
+    });
+
+    if bench.wants("json_mols") {
+        let json: Vec<String> =
+            mols[..size("json_mols")].iter().map(|m| mol_to_json(m).unwrap()).collect();
+        task(bench, "json_mols", |n| {
+            lines(&json[..n], |j| Ok(fmt(json_to_mols(j)?.iter().map(Mol::get_num_atoms))))
+        });
+    }
+
+    task(bench, "resonance", |n| {
+        lines(&mols[..n], |m| {
+            let structures =
+                ResonanceMolSupplier::new(m)?.structures().collect::<Result<Vec<_>>>()?;
+            count_and_first(&structures)
+        })
+    });
+
+    task(bench, "erg", |n| {
+        lines(&mols[..n], |m| {
+            let graph = generate_mol_extended_reduced_graph(m)?;
+            Ok(format!("{} {}", graph.get_num_atoms(), graph.get_num_bonds()))
+        })
+    });
+
+    task(bench, "deprotect", |n| lines(&mols[..n], |m| mol_to_smiles(&deprotect(m)?)));
 }
