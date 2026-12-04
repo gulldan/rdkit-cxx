@@ -16,4 +16,4 @@ RDKit release. `sync.sh NAME` copies the checkout to the build server. Each task
 `rust/src/main.rs` and `bench_py.py`; `compare.py` lists them.
 
 The tasks for the modules RDKit writes in Python are apart: `rust/src/ports.rs`, `tasks_ports.py`, and
-their sizes in `tasks_ports.txt`; `./run.sh ports` runs them all.
+their sizes in `tasks_ports.txt`; `./run.sh ports` runs them all, and `results-ports.md` has their timings.
