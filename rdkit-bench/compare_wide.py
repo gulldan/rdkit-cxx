@@ -78,7 +78,7 @@ def agreement():
 def timings(side):
     best = {}
     for path in glob.glob(f"out/{side}/timings*.tsv"):
-        for row in lines(path):
+        for row in filter(None, lines(path)):
             name, _, secs, n = row.split("\t")
             best[name] = (min(float(secs), best.get(name, (math.inf,))[0]), int(n))
     return best
@@ -113,7 +113,7 @@ def peak_mb(path):
 
 def memory():
     out = [
-        "| Task | Python peak, MB | Rust peak, MB | Rust / Python | Rust RSS after rounds 1, 2, 5, 10, MB | Growth per round, MB |",
+        "| Task | Python peak, MB | Rust peak, MB | Rust / Python | Rust RSS after rounds 1, 2, 5, 10, MB | Growth per round, at most, MB |",
         "|---|---|---|---|---|---|",
     ]
     for path in sorted(glob.glob("out/py/mem_*.txt")):
@@ -125,8 +125,9 @@ def memory():
         if os.path.exists(f"out/rust/rss_{task}.txt"):
             rss = [int(row.split()[1]) / 1024 for row in lines(f"out/rust/rss_{task}.txt")]
             rounds = ", ".join(f"{rss[i]:.0f}" for i in (0, 1, 4, 9) if i < len(rss))
-            if len(rss) > 2:
-                growth = f"{(rss[-1] - rss[1]) / (len(rss) - 2):+.1f}"
+            # glibc now and then returns freed memory, so a round can end lower: the highest later round counts.
+            if len(rss) > 1:
+                growth = f"{(max(rss[1:]) - rss[0]) / (len(rss) - 1):+.1f}"
         out.append(f"| {task} | {show[0]} | {show[1]} | {ratio} | {rounds} | {growth} |")
     return out
 

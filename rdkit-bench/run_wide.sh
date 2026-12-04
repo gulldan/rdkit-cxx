@@ -6,7 +6,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 here=$PWD
 rust=$here/rust/target/release/rdkit-bench
-py=$here/mmroot/envs/bench/bin/python
+py=$here/mmroot/envs/${BENCH_ENV:-bench}/bin/python
 # numpy's BLAS would otherwise run the descriptors' eigenvalue solvers on every core.
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 
