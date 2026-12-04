@@ -1,7 +1,7 @@
 """Compares out/rust with out/py in the current folder, for every task either side wrote.
 
 Prints three Markdown tables: agreement of the outputs, timings, and memory (peak RSS of each side from
-`/usr/bin/time -v`, and the Rust side's RSS after each round of the same work repeated in one process).
+`peak_rss.py`, and the Rust side's RSS after each round of the same work repeated in one process).
 """
 
 import glob
