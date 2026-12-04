@@ -1,0 +1,15 @@
+[package]
+name = "rdkit-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rdkit-cxx = "=2026.9.2"
+
+# This checkout of the crate; delete this section to measure the released crate.
+[patch.crates-io]
+rdkit-cxx = { path = "../.." }
+
+# Not a member of the crate's workspace.
+[workspace]

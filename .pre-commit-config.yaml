@@ -7,8 +7,9 @@
 # pre-commit job in .github/workflows/ci.yml), skipping no-commit-to-branch.
 
 # Vendored third-party files stay exactly as their upstream ships them:
-# wrapper/third_party, and RDKit's headers in wrapper/vendor/<release>.
-exclude: ^wrapper/(third_party|vendor/[^/]+)/
+# wrapper/third_party, and RDKit's headers in wrapper/vendor/<release>. rdkit-bench
+# is this fork's benchmark, not part of the crate.
+exclude: ^(wrapper/(third_party|vendor/[^/]+)|rdkit-bench)/
 
 repos:
   # Every change goes through a branch and a pull request, so a commit on main

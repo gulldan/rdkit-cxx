@@ -1,0 +1,15 @@
+# rdkit-cxx against Python RDKit
+
+Runs the same tasks through this checkout of rdkit-cxx and through RDKit's Python, on the same
+`librdkit` from one conda environment, and compares every output and the timings.
+
+```sh
+./setup_env.sh     # micromamba, the conda env, ZINC250k
+./build.sh         # data/smiles.txt and the Rust side, release build
+./run.sh [task]    # Rust, then Python, then compare.py -> results.md
+./final_check.sh   # the crate's fmt, clippy, tests and docs, then ./run.sh
+./profile.sh task  # perf profile of the Rust side
+```
+
+`sync.sh NAME` copies the checkout to the build server. Each task has the same name in
+`rust/src/main.rs` and `bench_py.py`; `compare.py` lists them.
