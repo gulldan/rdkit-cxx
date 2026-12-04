@@ -243,7 +243,8 @@ over the number of later rounds.
 ## Disagreements
 
 One, in `bad` (string 263, line 264 of the output): the kind of error for a CXSMILES data S-group without its
-fields. Both sides refuse the string.
+fields. Both sides refuse the string. Fixed in the crate since (see "After the crate's fixes"): `bad` is now
+identical on all 20,345 lines.
 
 ```rust
 use rdkit_cxx::chem::rdmolfiles::mol_from_smiles;
@@ -333,6 +334,10 @@ design (`MatrixCacheGuard`, `DescriptorCacheGuard` in `wrapper/include/rdkit-cxx
 for the matrix. On the first repeat, where both sides compute everything, the atom-pair fingerprint takes the same
 time and the descriptors are 1.13x to 1.14x faster in Rust. The cost is real for a caller that computes several
 matrix-based values of the same molecule; Python pays for it in memory (`murcko`, `fps` in the memory table).
+
+Since then these tasks give each repeat new copies of the molecules on both sides, made before the clock starts
+(`timed_fresh` in `rust/src/main.rs`, `timed(..., fresh=...)` in `bench_py.py`), so neither side finds a cache
+from the last repeat; see "After the crate's fixes".
 
 ### pickle_write
 
@@ -438,6 +443,43 @@ of its process's samples, so its profile is the startup parse's; the crate's `en
 the `Err`) is 0.9%.
 
 Reading: the first pass's 9% did not repeat (2% in the second), on a task of 0.8 s.
+
+## After the crate's fixes
+
+The crate's commits after `dev` 55d963e change the causes found above; the harness gives `fps` and `descriptors`
+new copies of their molecules for each repeat. Same env (`rdkit0903`), machine, and lock, Linux x86-64. "Before" is
+the bench built at 55d963e, timed in the same session; "after" lists the best of 3 of each later pass (up to four:
+three with every fix, one without the scanner's). The machine was shared and the spread between passes is wide:
+`reactions` gave 5.06, 5.12, 5.78, and 6.55 s in four passes, each pass's three repeats within 8% of each other.
+
+| Task | Cause | Change | Python, s | Rust before, s | Rust after, s | Identical |
+|---|---|---|---|---|---|---|
+| `pickle_write` | messages built for every check; the pickle copied a byte at a time into a `rust::Vec` | messages built on failure; the pickle returned as a `std::string` and copied once | 1.35-1.51 | 1.65 | 1.24-1.33 | yes |
+| `reactions` | a copy of every reactant before each run | a copy only of a reactant with atom bookmarks, which `run_Reactants` clears | 4.88-5.25 | 5.43 | 5.06, 5.12 (5.78, 6.55) | yes |
+| `svg` | `check_font` measured the font at every drawing | each built-in font measured once per size | 5.20-5.33 | 5.71 | 5.36-5.50 | yes |
+| `molblock_read` | `InputScanner::feed` checks every byte | the rest of a line that is not V3000 taken in one step | 0.78-0.81 | 0.81 | 0.80-0.86 | yes |
+| `fp_atompair` | Python's repeats read the cached distance matrix | new copies for each repeat, both sides | 1.52-1.53 | 1.55 | 1.56-1.61 | yes |
+| `fp_atompair_count` | the same | the same | 1.49-1.51 | 1.80 | 1.70-1.78 | yes |
+| `descriptors` | the same, and the descriptor caches | the same | 21.5-21.7 | 18.8 | 19.1 (21.7) | yes |
+| `bad` | `CCO \|SgD:2:pKa\|`: RDKit's precondition passed on as `Error::Runtime` | an invariant from `CXSmilesOps.cpp` rethrown as a parse error, in every CXSMILES reader | 0.78 | 0.84 (at ed85120) | 0.82 | all 20,345 lines now |
+
+Side by side, alternating under the lock, the variation between passes goes away:
+
+- `reactions`, 3 rounds (best of 3 each): the bench at 55d963e 5.54 to 5.56 s; with the fixes 5.11 to 5.22 s, one
+  round 5.29 s; Python 4.91 to 4.98 s. About 7% faster; Rust is 4% to 5% behind. The rest of the profile's copies are the bench's
+  own (`run_reactants` takes `&[Mol]`, so the coupling clones the molecules it borrows, 1% of the run) and the
+  products' destruction, which both sides do.
+- `molblock_read`, 4 rounds: without the scanner's change 0.833 to 0.859 s, with it 0.806 to 0.841 s, about 3%;
+  `InputScanner::feed` drops out of the profile (0.2% to 0.3% of the run before). Python was 0.78 to 0.81 s in the
+  passes above, so the two sides are within the spread.
+- `svg`: the probe layout `check_layout` builds before a drawing (a full `DrawMol` layout, as RDKit's) is kept: it
+  is how the wrapper checks a drawing before RDKit makes it, and a cheaper one would copy RDKit's drawing
+  internals. The remaining rows of the wrapper's are `checked_layout` 0.22% and `label_pieces` 0.28% of the run;
+  `formatDouble`'s `boost::format` rows are RDKit's SVG output, inlined into the bench.
+- `descriptors`: on the Rust side copies time the same as the molecules parsed at startup (`calc_mol_descriptors` on
+  5,000 of them, 19.9 to 20.3 s either way, in one process), so the 21.7 s pass is the machine. On the first repeat
+  both sides compute everything and Rust is about 1.13x faster, as before.
+- `fp_atompair_count` is still 13% to 15% behind with new copies on both sides; its cause was not looked for.
 
 ## Not checked
 
