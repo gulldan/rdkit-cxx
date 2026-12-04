@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Usage: ./run.sh [task]. Runs the Rust side, then the Python side, then compares.
+# Usage: ./run.sh [task...]; `ports` is every task of tasks_ports.txt. Runs the Rust side, then the Python side, then compares.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MAMBA_ROOT_PREFIX=$(realpath mmroot)
 tasks=("$@")
 [ $# -gt 0 ] || { rm -rf out; tasks=(parse morgan substruct murcko qed descriptors brics butina embed confs_t1 confs_t8 threads); }
+[ "${1:-}" != ports ] || tasks=($(cut -d" " -f1 tasks_ports.txt))
 mkdir -p out
 {
   lscpu | grep -E "Model name|^CPU\(s\)"

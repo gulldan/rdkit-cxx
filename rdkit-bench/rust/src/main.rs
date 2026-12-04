@@ -1,5 +1,7 @@
 //! Rust side of the rdkit-cxx vs Python RDKit benchmark. Mirrors bench_py.py task for task.
 
+mod ports;
+
 use std::time::Instant;
 
 use rdkit_cxx::chem::brics::brics_decompose;
@@ -302,6 +304,8 @@ fn main() {
         }));
         save(&format!("mt_t{threads}"), &[fmt(sums)]);
     }
+
+    ports::run(&mut bench, &smiles, &mols);
 
     let suffix = bench.only.as_deref().map_or(String::new(), |o| format!("_{o}"));
     std::fs::write(format!("out/rust/timings{suffix}.tsv"), bench.times.join("\n") + "\n").unwrap();

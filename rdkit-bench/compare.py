@@ -9,6 +9,8 @@ import rdkit
 TEXT_TASKS = ["parse", "morgan", "substruct", "murcko", "brics", "butina", "confs_t1", "confs_t8"] + [
     f"mt_t{t}" for t in (1, 4, 8, 16)
 ]
+with open("tasks_ports.txt") as f:
+    TEXT_TASKS += [line.split()[0] for line in f]
 report = []
 
 
