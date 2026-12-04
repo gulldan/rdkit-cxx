@@ -39,3 +39,33 @@ jobs shared, so the timings are provisional: the same binary has taken from 1.9 
 
 Against RDKit 2026.09.1 every output was identical too. Its Python was slower on `estate_fp`, `stereo`, `simmap`,
 and `desc_calc`: 2026.09.3 computes the EState indices and `Ipc` in C++, among other changes.
+
+## The wrappers that return molecules RDKit makes
+
+These tasks call wrappers that copied the molecule RDKit had just made into the `RWMol` Rust owns. The crate now
+takes that molecule over (`to_rwmol`, `take_rwmol` in `rdkit-cxx/mol_checks.h`). RDKit 2026.09.3, same machine.
+
+- "Rust before" (the crate at `2553289`) and "Rust after" are two binaries run in turn, task by task, in two
+  rounds of best of 3, so both saw the same load. Their outputs are the same bytes for every task.
+- Python is from the `./run.sh ports` run that followed, where every one of the 39 tasks matched Python on every
+  output. That run's Rust times are within 4% of the "Rust after" column.
+
+| Task | Items | Python, s | Rust before, s | Rust after, s | Rust after vs Python | Identical outputs |
+|---|---|---|---|---|---|---|
+| frags_mols | 20000 | 2.000 | 1.973 | 1.817 | 1.10x | 20000 of 20000 |
+| frags_mols_raw | 50000 | 0.962 | 0.979 | 0.770 | 1.25x | 50000 of 50000 |
+| renumber | 20000 | 1.083 | 1.005 | 0.925 | 1.17x | 20000 of 20000 |
+| submol | 10000 | 1.167 | 0.834 | 0.684 | 1.71x | 10000 of 10000 |
+| split_residues | 3000 | 0.398 | 0.511 | 0.416 | 0.96x | 3000 of 3000 |
+| std_normalize | 20000 | 2.100 | 2.189 | 2.108 | 1.00x | 20000 of 20000 |
+| replace_substructs | 20000 | 1.406 | 1.448 | 1.340 | 1.05x | 20000 of 20000 |
+| frag_some_bonds | 10000 | 1.794 | 2.010 | 1.783 | 1.01x | 10000 of 10000 |
+| mmpa | 500 | 1.543 | 1.594 | 1.534 | 1.01x | 500 of 500 |
+| json_mols | 50000 | 0.653 | 1.158 | 1.019 | 0.64x | 50000 of 50000 |
+| resonance | 2000 | 1.293 | 1.103 | 1.088 | 1.19x | 2000 of 2000 |
+| erg | 20000 | 1.803 | 1.656 | 1.596 | 1.13x | 20000 of 20000 |
+| deprotect | 10000 | 0.907 | 0.966 | 0.892 | 1.02x | 10000 of 10000 |
+
+`json_mols` stays slower than Python for a reason other than a copy: `json_to_mols` parses the text, checks the
+document, and serializes it again for RDKit, which parses it a second time (U1, U2). `split_residues` is level
+with Python (0.399 s against 0.398 s in the `./run.sh ports` run).
