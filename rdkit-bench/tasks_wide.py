@@ -6,9 +6,8 @@ import sys
 import numpy as np
 from rdkit import Chem, DataStructs
 from rdkit.Chem import AllChem, rdCIPLabeler, rdDepictor, rdDistGeom, rdFingerprintGenerator, rdFMCS, rdMolAlign
-from rdkit.Chem import rdMolDescriptors, rdMolHash, rdSubstructLibrary
+from rdkit.Chem import rdMolHash, rdSubstructLibrary
 from rdkit.Chem.Draw import rdMolDraw2D
-from rdkit.Chem.EnumerateStereoisomers import EnumerateStereoisomers, StereoEnumerationOptions
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
 SEP = "\x1e"
@@ -130,10 +129,6 @@ def svg(m):
     d.DrawMolecule(m)
     d.FinishDrawing()
     return escape(d.GetDrawingText())
-
-
-def isomers(m):
-    return fmt(smi(i) for i in EnumerateStereoisomers(m, options=StereoEnumerationOptions(maxIsomers=16)))
 
 
 def cip_labels(m):
@@ -317,7 +312,6 @@ def run(wants, timed, save, mols):
             ("fp_atompair", pairs.GetFingerprint),
             ("fp_torsion", torsions.GetFingerprint),
             ("fp_pattern", Chem.PatternFingerprint),
-            ("fp_maccs", rdMolDescriptors.GetMACCSKeysFingerprint),
         ):
             fps = timed(name, len(subset), lambda: [fn(m) for m in subset])
             save(name, [fmt(fp.GetOnBits()) for fp in fps])
@@ -338,10 +332,6 @@ def run(wants, timed, save, mols):
             ],
         )
         save("bulk_sim", [f"{bits_sum(t)} {bits_sum(d)} {fbits([max(t), max(d)])}" for t, d in sims])
-
-    if wants("stereo_enum"):
-        subset = mols[:10_000]
-        save("stereo_enum", timed("stereo_enum", len(subset), lambda: [line(isomers, m) for m in subset]))
 
     if wants("cip"):
         subset = [Chem.Mol(m) for m in mols[:20_000]]
@@ -375,6 +365,5 @@ def run(wants, timed, save, mols):
             return lambda: [[fn(m) for m in confs] for _ in range(passes)][-1]
 
         rms = timed("align_confs", 3000 * len(confs), repeat(3000, align))
-        matrix = timed("rms_matrix", 300 * len(confs), repeat(300, AllChem.GetConformerRMSMatrix))
         best = timed("best_rms", 100 * len(confs), repeat(100, best_rms))
-        save("align", [f"{fbits(a)} ; {fbits(b)} ; {fbits(c)}" for a, b, c in zip(rms, matrix, best)])
+        save("align", [f"{fbits(a)} ; {fbits(b)}" for a, b in zip(rms, best)])

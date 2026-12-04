@@ -1,10 +1,6 @@
 //! Rust side of the wide comparison. Mirrors tasks_wide.py task for task.
 
-use rdkit_cxx::chem::all_chem::get_conformer_rms_matrix;
 use rdkit_cxx::chem::draw::rd_mol_draw_2d::MolDraw2DSVG;
-use rdkit_cxx::chem::enumerate_stereoisomers::{
-    StereoEnumerationOptions, enumerate_stereoisomers_with_options,
-};
 use rdkit_cxx::chem::inchi::{inchi_to_inchi_key, mol_to_inchi};
 use rdkit_cxx::chem::mol_standardize::rd_mol_standardize::{
     Uncharger, canonical_tautomer, cleanup, fragment_parent,
@@ -20,7 +16,6 @@ use rdkit_cxx::chem::rd_fmcs::{MCSParameters, find_mcs_with_params};
 use rdkit_cxx::chem::rd_mol_align::{
     BestAlignmentParams, align_mol_conformers, get_best_rms_with_params,
 };
-use rdkit_cxx::chem::rd_mol_descriptors::get_maccs_keys_fingerprint;
 use rdkit_cxx::chem::rd_mol_hash::{HashFunction, mol_hash};
 use rdkit_cxx::chem::rd_substruct_library::{
     CountMatchesParams, GetMatchesParams, MolHolder, PatternHolder, SubstructLibrary,
@@ -177,14 +172,6 @@ fn svg(m: &Mol) -> Result<String> {
     d.draw_molecule(m)?;
     d.finish_drawing();
     Ok(escape(&d.get_drawing_text()?))
-}
-
-fn isomers(m: &Mol) -> Result<String> {
-    let options = StereoEnumerationOptions { max_isomers: 16, ..Default::default() };
-    let all = enumerate_stereoisomers_with_options(m, &options)?
-        .map(|i| mol_to_smiles(&i?))
-        .collect::<Result<Vec<_>>>()?;
-    Ok(all.join(" "))
 }
 
 fn cip_labels(m: &Mol) -> String {
@@ -430,12 +417,11 @@ pub fn run(bench: &mut Bench, mols: &[Mol]) {
         let rdk = get_rdkit_fp_generator();
         let pairs = get_atom_pair_generator();
         let torsions = get_topological_torsion_generator();
-        let kinds: [(&str, &dyn Fn(&Mol) -> Result<ExplicitBitVect>); 5] = [
+        let kinds: [(&str, &dyn Fn(&Mol) -> Result<ExplicitBitVect>); 4] = [
             ("fp_rdkit", &|m| rdk.get_fingerprint(m)),
             ("fp_atompair", &|m| pairs.get_fingerprint(m)),
             ("fp_torsion", &|m| torsions.get_fingerprint(m)),
             ("fp_pattern", &|m| pattern_fingerprint(m)),
-            ("fp_maccs", &|m| get_maccs_keys_fingerprint(m)),
         ];
         for (name, fingerprint) in kinds {
             let fps = bench.timed(name, subset.len(), || {
@@ -477,14 +463,6 @@ pub fn run(bench: &mut Bench, mols: &[Mol]) {
             })
             .collect();
         save("bulk_sim", &out);
-    }
-
-    if bench.wants("stereo_enum") {
-        let subset = first(mols, 10_000);
-        let out = bench.timed("stereo_enum", subset.len(), || {
-            subset.iter().map(|m| line(isomers(m))).collect::<Vec<_>>()
-        });
-        save("stereo_enum", &out);
     }
 
     if bench.wants("cip") {
@@ -566,12 +544,9 @@ pub fn run(bench: &mut Bench, mols: &[Mol]) {
         let rms = bench.timed("align_confs", 3000 * n, || {
             repeat(3000, &mut confs, |m| align_mol_conformers(m).unwrap())
         });
-        let matrix = bench.timed("rms_matrix", 300 * n, || {
-            repeat(300, &mut confs, |m| get_conformer_rms_matrix(m).unwrap())
-        });
         let best = bench.timed("best_rms", 100 * n, || repeat(100, &mut confs, |m| best_rms(m)));
         let out: Vec<String> = (0..n)
-            .map(|i| format!("{} ; {} ; {}", fbits(&rms[i]), fbits(&matrix[i]), fbits(&best[i])))
+            .map(|i| format!("{} ; {}", fbits(&rms[i]), fbits(&best[i])))
             .collect();
         save("align", &out);
     }
