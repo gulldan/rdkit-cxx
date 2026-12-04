@@ -77,9 +77,18 @@ fn parse(smiles: &[String]) -> Vec<Mol> {
     smiles.iter().map(|s| mol_from_smiles(s).unwrap()).collect()
 }
 
+/// Python's repr of a float: its negative exponents have two digits (5e-05) where Rust's have one.
+fn py_repr(v: f64) -> String {
+    let text = format!("{v:?}");
+    match text.split_once("e-") {
+        Some((mantissa, exponent)) if exponent.len() == 1 => format!("{mantissa}e-0{exponent}"),
+        _ => text,
+    }
+}
+
 fn coords(mol: &Mol) -> String {
     let positions = mol.get_conformer().unwrap().get_positions();
-    fmt(positions.iter().flat_map(|p| [p.x, p.y, p.z]).map(|v| format!("{v:?}")))
+    fmt(positions.iter().flat_map(|p| [p.x, p.y, p.z]).map(py_repr))
 }
 
 /// Splits `smiles` into `threads` chunks, runs `work` on each in its own thread, sums the results.
